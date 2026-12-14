@@ -847,6 +847,26 @@
         margin-top: 0.3rem;
       }
 
+      .email-box .btn-primary:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
+      .email-honey {
+        display: none;
+      }
+
+      .email-status {
+        min-height: 1.2em;
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--ink-faint);
+      }
+
+      .email-status.is-ok {
+        color: var(--coral-bright);
+      }
+
       .colophon {
         margin-top: 1.3rem;
         color: var(--ink-faint);
@@ -1273,12 +1293,18 @@
               <h2 class="mono" style="margin: 0 0 0.9rem; font-size: 0.82rem; letter-spacing: 0.03em; color: var(--ink-faint); text-transform: lowercase;">// send me an email</h2>
               <form class="email-box" id="email-box">
                 <label class="email-label" for="sender-name">Your name</label>
-                <input class="email-input" type="text" id="sender-name" placeholder="Jane Doe" required />
+                <input class="email-input" type="text" id="sender-name" name="name" placeholder="Jane Doe" autocomplete="name" required />
+
+                <label class="email-label" for="sender-email">Your email</label>
+                <input class="email-input" type="email" id="sender-email" name="email" placeholder="jane@example.com" autocomplete="email" required />
 
                 <label class="email-label" for="sender-message">Message</label>
-                <textarea class="email-input" id="sender-message" rows="4" placeholder="Hi Germaine, ..." required></textarea>
+                <textarea class="email-input" id="sender-message" name="message" rows="4" placeholder="Hi Germaine, ..." required></textarea>
 
-                <button class="btn-primary" type="submit">Send email →</button>
+                <input class="email-honey" type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" />
+
+                <button class="btn-primary" type="submit">Send message →</button>
+                <p class="email-status" id="email-status" role="status" aria-live="polite"></p>
               </form>
               <div class="colophon">Or reach me directly at <a href="mailto:germainehounakey4@gmail.com" style="color: var(--coral-bright);">germainehounakey4@gmail.com</a></div>
             </article>
@@ -1371,16 +1397,47 @@
         htmlEl.setAttribute("data-theme", current === "dark" ? "light" : "dark");
       });
 
-      // Email contact box — opens the visitor's mail client with the message prefilled
+      // Contact form — sends the message to Germaine's inbox through FormSubmit
       const emailBox = document.getElementById("email-box");
       if (emailBox) {
-        emailBox.addEventListener("submit", (event) => {
+        const statusEl = document.getElementById("email-status");
+        const submitBtn = emailBox.querySelector('button[type="submit"]');
+        emailBox.addEventListener("submit", async (event) => {
           event.preventDefault();
+          if (emailBox.elements._honey.value) return; // bot trap
           const name = document.getElementById("sender-name").value.trim();
+          const email = document.getElementById("sender-email").value.trim();
           const message = document.getElementById("sender-message").value.trim();
-          const subject = encodeURIComponent(`Message from ${name || "your website"}`);
-          const body = encodeURIComponent(`${message}\n\n— ${name}`);
-          window.location.href = `mailto:germainehounakey4@gmail.com?subject=${subject}&body=${body}`;
+
+          submitBtn.disabled = true;
+          statusEl.className = "email-status";
+          statusEl.textContent = "Sending…";
+
+          try {
+            const res = await fetch("https://formsubmit.co/ajax/germainehounakey4@gmail.com", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Accept: "application/json" },
+              body: JSON.stringify({
+                name,
+                email,
+                message,
+                _subject: `New message from ${name} via germainehounakey.com`,
+                _replyto: email,
+                _template: "table",
+                _captcha: "false"
+              })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || String(data.success) === "false") throw new Error(data.message || "Send failed");
+            emailBox.reset();
+            statusEl.className = "email-status is-ok";
+            statusEl.textContent = "Thanks! Your message was sent. I'll get back to you soon.";
+          } catch (err) {
+            statusEl.className = "email-status";
+            statusEl.textContent = "Sorry, that didn't go through. Please email me directly at germainehounakey4@gmail.com.";
+          } finally {
+            submitBtn.disabled = false;
+          }
         });
       }
     </script>
